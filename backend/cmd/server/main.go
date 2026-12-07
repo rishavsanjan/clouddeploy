@@ -19,7 +19,7 @@ func main() {
 
     router := gin.Default()
 
-    routes.SetupRoutes(router, db)
+    routes.SetupRoutes(router, db, cfg)
 
     log.Println("CloudDeploy backend running on port", cfg.AppPort)
 

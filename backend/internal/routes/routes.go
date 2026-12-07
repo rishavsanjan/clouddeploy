@@ -1,20 +1,39 @@
 package routes
 
 import (
-    "github.com/gin-gonic/gin"
-    "github.com/jackc/pgx/v5/pgxpool"
+	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 
-    "clouddeploy/internal/handlers"
+	"clouddeploy/internal/config"
+	"clouddeploy/internal/handlers"
+    "clouddeploy/internal/middleware"
 )
 
 func SetupRoutes(
-    router *gin.Engine,
-    db *pgxpool.Pool,
+	router *gin.Engine,
+	db *pgxpool.Pool,
+	cfg *config.Config,
 ) {
 
-    api := router.Group("/api")
+	authHandler := handlers.NewAuthHandler(db, cfg)
+	appHandler := handlers.NewApplicationHandler(db)
+
+	router.GET("/api/health", handlers.HealthCheck(db))
+	
+    auth := router.Group("/api/auth") 
+    {
+        auth.POST("/register", authHandler.Register)
+        auth.POST("/login", authHandler.Login)
+    }
+
+    protected := router.Group("/api")
+
+    protected.Use(middleware.AuthMiddleware(cfg))
 
     {
-        api.GET("/health", handlers.HealthCheck(db))
+        protected.POST("/apps", appHandler.CreateApplication)
+        protected.GET("/apps", appHandler.GetApplications)
+        protected.GET("/apps/:id", appHandler.GetApplication)
+        protected.DELETE("/apps/:id", appHandler.DeleteApplication)
     }
 }
