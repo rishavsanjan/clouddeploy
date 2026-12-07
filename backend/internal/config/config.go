@@ -9,12 +9,7 @@ import (
 
 type Config struct {
 	AppPort    string
-	DBHost     string
-	DBPort     string
-	DBUser     string
-	DBPassword string
-	DBName     string
-	DBSSLMode  string
+	DatabaseURL     string
 	JWTSecret  string
 }
 
@@ -27,12 +22,7 @@ func LoadConfig() *Config {
 
 	return &Config{
 		AppPort:    getEnv("APP_PORT", "5000"),
-		DBHost:     getEnv("DB_HOST", "localhost"),
-		DBPort:     getEnv("DB_PORT", "5432"),
-		DBUser:     getEnv("DB_USER", "clouddeploy"),
-		DBPassword: getEnv("DB_PASSWORD", ""),
-		DBName:     getEnv("DB_NAME", "clouddeploy"),
-		DBSSLMode:  getEnv("DB_SSLMODE", "disable"),
+		DatabaseURL:     getEnv("DATABASE_URL", ""),
 		JWTSecret:  getEnv("JWT_SECRET", ""),
 	}
 }

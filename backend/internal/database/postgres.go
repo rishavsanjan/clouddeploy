@@ -2,7 +2,6 @@ package database
 
 import (
     "context"
-    "fmt"
     "log"
     "time"
 
@@ -13,44 +12,37 @@ import (
 
 func ConnectDB(cfg *config.Config) *pgxpool.Pool {
 
-    connectionString := fmt.Sprintf(
-        "postgres://%s:%s@%s:%s/%s?sslmode=%s",
-        cfg.DBUser,
-        cfg.DBPassword,
-        cfg.DBHost,
-        cfg.DBPort,
-        cfg.DBName,
-        cfg.DBSSLMode,
-    )
-
-    poolConfig, err := pgxpool.ParseConfig(connectionString)
+    poolConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 
     if err != nil {
-        log.Fatal("Unable to parse database configuration:", err)
+        log.Fatal("Unable to parse database URL:", err)
     }
 
     poolConfig.MaxConns = 10
-    poolConfig.MinConns = 2
+    poolConfig.MinConns = 1
     poolConfig.MaxConnLifetime = time.Hour
 
     ctx, cancel := context.WithTimeout(
         context.Background(),
-        5*time.Second,
+        15*time.Second,
     )
     defer cancel()
 
-    pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+    pool, err := pgxpool.NewWithConfig(
+        ctx,
+        poolConfig,
+    )
 
     if err != nil {
-        log.Fatal("Unable to connect to PostgreSQL:", err)
+        log.Fatal("Unable to connect to Neon:", err)
     }
 
     if err := pool.Ping(ctx); err != nil {
         pool.Close()
-        log.Fatal("Unable to ping PostgreSQL:", err)
+        log.Fatal("Neon database connection failed:", err)
     }
 
-    log.Println("Connected to PostgreSQL successfully")
+    log.Println("Connected to Neon PostgreSQL successfully")
 
     return pool
 }
