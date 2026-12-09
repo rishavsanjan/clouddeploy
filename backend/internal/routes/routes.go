@@ -6,7 +6,7 @@ import (
 
 	"clouddeploy/internal/config"
 	"clouddeploy/internal/handlers"
-    "clouddeploy/internal/middleware"
+	"clouddeploy/internal/middleware"
 )
 
 func SetupRoutes(
@@ -17,23 +17,26 @@ func SetupRoutes(
 
 	authHandler := handlers.NewAuthHandler(db, cfg)
 	appHandler := handlers.NewApplicationHandler(db)
+	githubHandler := handlers.NewGitHubHandler(db, cfg)
 
+	router.GET("/api/github/callback", githubHandler.Callback)
 	router.GET("/api/health", handlers.HealthCheck(db))
-	
-    auth := router.Group("/api/auth") 
-    {
-        auth.POST("/register", authHandler.Register)
-        auth.POST("/login", authHandler.Login)
-    }
 
-    protected := router.Group("/api")
+	auth := router.Group("/api/auth")
+	{
+		auth.POST("/register", authHandler.Register)
+		auth.POST("/login", authHandler.Login)
+	}
 
-    protected.Use(middleware.AuthMiddleware(cfg))
+	protected := router.Group("/api")
 
-    {
-        protected.POST("/apps", appHandler.CreateApplication)
-        protected.GET("/apps", appHandler.GetApplications)
-        protected.GET("/apps/:id", appHandler.GetApplication)
-        protected.DELETE("/apps/:id", appHandler.DeleteApplication)
-    }
+	protected.Use(middleware.AuthMiddleware(cfg))
+
+	{
+		protected.POST("/apps", appHandler.CreateApplication)
+		protected.GET("/apps", appHandler.GetApplications)
+		protected.GET("/apps/:id", appHandler.GetApplication)
+		protected.DELETE("/apps/:id", appHandler.DeleteApplication)
+		protected.POST("/github/install", githubHandler.StartInstallation)
+	}
 }
