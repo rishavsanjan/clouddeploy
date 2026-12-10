@@ -18,6 +18,7 @@ func SetupRoutes(
 	authHandler := handlers.NewAuthHandler(db, cfg)
 	appHandler := handlers.NewApplicationHandler(db)
 	githubHandler := handlers.NewGitHubHandler(db, cfg)
+	githubRepositoryHandler := handlers.NewGitHubRepositoryHandler(db, cfg)
 
 	router.GET("/api/github/callback", githubHandler.Callback)
 	router.GET("/api/health", handlers.HealthCheck(db))
@@ -38,5 +39,7 @@ func SetupRoutes(
 		protected.GET("/apps/:id", appHandler.GetApplication)
 		protected.DELETE("/apps/:id", appHandler.DeleteApplication)
 		protected.POST("/github/install", githubHandler.StartInstallation)
+		protected.GET("/github/repositories", githubRepositoryHandler.GetRepositories)
 	}
+
 }
