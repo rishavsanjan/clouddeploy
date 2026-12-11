@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"net/url"
 )
 
 const (
@@ -204,4 +205,79 @@ func (g *Client) ListRepositories(
 	}
 
 	return repositories, nil
+}
+
+type Branch struct {
+	Name string `json:"name"`
+}
+
+// ListBranches retrieves branches available to a GitHub installation.
+func (g *Client) ListBranches(
+	ctx context.Context,
+	installationID int64,
+	owner string,
+	repo string,
+) ([]Branch, error) {
+	if owner == "" || repo == "" {
+		return nil, fmt.Errorf("repository owner and name are required")
+	}
+
+	installationToken, err := g.GenerateInstallationToken(ctx, installationID)
+	if err != nil {
+		return nil, err
+	}
+
+	var branches []Branch
+
+	for page := 1; ; page++ {
+		endpoint := fmt.Sprintf(
+			"%s/repos/%s/%s/branches?per_page=100&page=%d",
+			githubAPI,
+			url.PathEscape(owner),
+			url.PathEscape(repo),
+			page,
+		)
+
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			endpoint,
+			nil,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("Authorization", "Bearer "+installationToken)
+		req.Header.Set("X-GitHub-Api-Version", githubAPIVersion)
+
+		resp, err := g.HTTPClient.Do(req)
+		if err != nil {
+			return nil, err
+		}
+
+		var pageBranches []Branch
+		decodeErr := json.NewDecoder(resp.Body).Decode(&pageBranches)
+		resp.Body.Close()
+
+		if decodeErr != nil {
+			return nil, decodeErr
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf(
+				"GitHub branch request failed with status %d",
+				resp.StatusCode,
+			)
+		}
+
+		branches = append(branches, pageBranches...)
+
+		if len(pageBranches) < 100 {
+			break
+		}
+	}
+
+	return branches, nil
 }

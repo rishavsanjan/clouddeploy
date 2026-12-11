@@ -205,11 +205,10 @@ func (h *GitHubHandler) Callback(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"message":      "GitHub connected successfully",
-		"account":      accountLogin,
-		"account_type": accountType,
-	})
+	c.Redirect(
+		http.StatusSeeOther,
+		h.Cfg.FrontendURL+"/dashboard?github=connected",
+	)
 }
 
 // exchangeCode exchanges GitHub's temporary OAuth code for a user access token.
