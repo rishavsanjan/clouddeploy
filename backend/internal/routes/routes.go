@@ -20,6 +20,7 @@ func SetupRoutes(
 	githubHandler := handlers.NewGitHubHandler(db, cfg)
 	githubRepositoryHandler := handlers.NewGitHubRepositoryHandler(db, cfg)
 	githubBranchHandler := handlers.NewGitHubBranchHandler(db, cfg)
+	deploymentConfigHandler := handlers.NewDeploymentConfigHandler(db, cfg)
 
 	router.GET("/api/github/callback", githubHandler.Callback)
 	router.GET("/api/health", handlers.HealthCheck(db))
@@ -42,6 +43,7 @@ func SetupRoutes(
 		protected.POST("/github/install", githubHandler.StartInstallation)
 		protected.GET("/github/repositories", githubRepositoryHandler.GetRepositories)
 		protected.GET("/github/repositories/:owner/:repo/branches", githubBranchHandler.GetBranches)
+		protected.POST("/apps/:id/config/validate", deploymentConfigHandler.ValidateConfig)
 	}
 
 }

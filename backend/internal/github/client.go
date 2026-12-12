@@ -11,8 +11,10 @@ import (
 	"strconv"
 	"time"
 
+	"encoding/base64"
 	"github.com/golang-jwt/jwt/v5"
 	"net/url"
+	"strings"
 )
 
 const (
@@ -280,4 +282,91 @@ func (g *Client) ListBranches(
 	}
 
 	return branches, nil
+}
+
+// GetConfigFile retrieves a file from a repository using an installation token.
+func (g *Client) GetConfigFile(
+	ctx context.Context,
+	installationID int64,
+	owner string,
+	repo string,
+	branch string,
+) ([]byte, error) {
+	if owner == "" || repo == "" || branch == "" {
+		return nil, fmt.Errorf("owner, repository and branch are required")
+	}
+
+	// Generate an installation access token.
+	installationToken, err := g.GenerateInstallationToken(
+		ctx,
+		installationID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	// Request clouddeploy.yaml from the selected branch.
+	endpoint := fmt.Sprintf(
+		"%s/repos/%s/%s/contents/clouddeploy.yaml?ref=%s",
+		githubAPI,
+		url.PathEscape(owner),
+		url.PathEscape(repo),
+		url.QueryEscape(branch),
+	)
+
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		endpoint,
+		nil,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Authorization", "Bearer "+installationToken)
+	req.Header.Set("X-GitHub-Api-Version", githubAPIVersion)
+
+	resp, err := g.HTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf(
+			"GitHub config file request failed with status %d",
+			resp.StatusCode,
+		)
+	}
+
+	var file struct {
+		Name     string `json:"name"`
+		Type     string `json:"type"`
+		Encoding string `json:"encoding"`
+		Content  string `json:"content"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&file); err != nil {
+		return nil, fmt.Errorf("failed to decode GitHub response: %w", err)
+	}
+
+	if file.Type != "file" {
+		return nil, fmt.Errorf("clouddeploy.yaml is not a file")
+	}
+
+	if file.Encoding != "base64" {
+		return nil, fmt.Errorf("unsupported GitHub file encoding: %s", file.Encoding)
+	}
+
+	// GitHub returns Base64 content, sometimes with line breaks.
+	cleanContent := strings.Join(strings.Fields(file.Content), "")
+
+	content, err := base64.StdEncoding.DecodeString(cleanContent)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode configuration file: %w", err)
+	}
+
+	return content, nil
 }
