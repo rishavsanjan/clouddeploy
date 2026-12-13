@@ -8,10 +8,10 @@ import (
 	"clouddeploy/internal/config"
 	"clouddeploy/internal/deployment"
 	githubclient "clouddeploy/internal/github"
-
 	"fmt"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"path"
 )
 
 var errInvalidGitHubURL = fmt.Errorf("invalid GitHub repository URL")
@@ -122,6 +122,44 @@ func (h *DeploymentConfigHandler) ValidateConfig(c *gin.Context) {
 
 	// Parse and validate YAML.
 	cfg, err := deployment.ParseConfig(content)
+
+	// Verify build contexts and Dockerfiles against GitHub.
+	var checks []githubclient.PathCheck
+
+	for serviceName, service := range cfg.Services {
+		contextPath := service.Context
+
+		// Verify that the build context exists as a directory.
+		checks = append(checks, githubclient.PathCheck{
+			Path:         contextPath,
+			ExpectedType: "dir",
+			Label:        serviceName + " build context",
+		})
+
+		// Dockerfile path is relative to the build context.
+		dockerfilePath := path.Join(contextPath, service.Dockerfile)
+
+		checks = append(checks, githubclient.PathCheck{
+			Path:         dockerfilePath,
+			ExpectedType: "file",
+			Label:        serviceName + " Dockerfile",
+		})
+	}
+
+	if err := client.VerifyPaths(
+		c.Request.Context(),
+		installationID,
+		owner,
+		repo,
+		branch,
+		checks,
+	); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{
+			"valid": false,
+			"error": err.Error(),
+		})
+		return
+	}
 
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{

@@ -4,17 +4,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/rsa"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"os"
-	"strconv"
-	"time"
-
-	"encoding/base64"
 	"github.com/golang-jwt/jwt/v5"
+	"net/http"
 	"net/url"
+	"os"
+	"path"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -369,4 +369,134 @@ func (g *Client) GetConfigFile(
 	}
 
 	return content, nil
+}
+
+type PathCheck struct {
+	Path         string
+	ExpectedType string
+	Label        string
+}
+
+// VerifyPaths checks whether repository paths exist and have the expected type.
+func (g *Client) VerifyPaths(
+	ctx context.Context,
+	installationID int64,
+	owner string,
+	repo string,
+	branch string,
+	checks []PathCheck,
+) error {
+	token, err := g.GenerateInstallationToken(ctx, installationID)
+	if err != nil {
+		return err
+	}
+
+	for _, check := range checks {
+		// The repository root always exists and is a directory.
+		if check.Path == "." && check.ExpectedType == "dir" {
+			continue
+		}
+
+		cleanPath := path.Clean(check.Path)
+
+		if cleanPath == "." ||
+			path.IsAbs(cleanPath) ||
+			cleanPath == ".." ||
+			strings.HasPrefix(cleanPath, "../") {
+			return fmt.Errorf("%s has an invalid path", check.Label)
+		}
+
+		// Encode each path segment separately so directory separators remain.
+		segments := strings.Split(cleanPath, "/")
+		for i := range segments {
+			segments[i] = url.PathEscape(segments[i])
+		}
+
+		encodedPath := strings.Join(segments, "/")
+
+		endpoint := fmt.Sprintf(
+			"%s/repos/%s/%s/contents/%s?ref=%s",
+			githubAPI,
+			url.PathEscape(owner),
+			url.PathEscape(repo),
+			encodedPath,
+			url.QueryEscape(branch),
+		)
+
+		req, err := http.NewRequestWithContext(
+			ctx,
+			http.MethodGet,
+			endpoint,
+			nil,
+		)
+		if err != nil {
+			return err
+		}
+
+		req.Header.Set("Accept", "application/vnd.github+json")
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("X-GitHub-Api-Version", githubAPIVersion)
+
+		resp, err := g.HTTPClient.Do(req)
+		if err != nil {
+			return err
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			status := resp.StatusCode
+			resp.Body.Close()
+
+			return fmt.Errorf(
+				"%s could not be verified (GitHub returned status %d)",
+				check.Label,
+				status,
+			)
+		}
+
+		var raw json.RawMessage
+
+		if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+			resp.Body.Close()
+			return fmt.Errorf(
+				"could not read GitHub response for %s: %w",
+				check.Label,
+				err,
+			)
+		}
+
+		resp.Body.Close()
+
+		var actualType string
+
+		// GitHub returns an array when the requested path is a directory.
+		if len(raw) > 0 && raw[0] == '[' {
+			actualType = "dir"
+		} else {
+			// GitHub returns an object when the requested path is a file.
+			var result struct {
+				Type string `json:"type"`
+			}
+
+			if err := json.Unmarshal(raw, &result); err != nil {
+				return fmt.Errorf(
+					"could not parse GitHub response for %s: %w",
+					check.Label,
+					err,
+				)
+			}
+
+			actualType = result.Type
+		}
+
+		if actualType != check.ExpectedType {
+			return fmt.Errorf(
+				"%s must be a %s, but GitHub reports it as a %s",
+				check.Label,
+				check.ExpectedType,
+				actualType,
+			)
+		}
+	}
+
+	return nil
 }
