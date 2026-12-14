@@ -44,6 +44,7 @@ func SetupRoutes(
 		protected.GET("/github/repositories", githubRepositoryHandler.GetRepositories)
 		protected.GET("/github/repositories/:owner/:repo/branches", githubBranchHandler.GetBranches)
 		protected.POST("/apps/:id/config/validate", deploymentConfigHandler.ValidateConfig)
+		protected.POST("/apps/:id/config/sync",deploymentConfigHandler.SyncConfig,)
 	}
 
 }
