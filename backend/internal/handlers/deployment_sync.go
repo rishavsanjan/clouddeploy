@@ -17,8 +17,22 @@ import (
 func (h *DeploymentConfigHandler) SyncConfig(c *gin.Context) {
 	ctx := c.Request.Context()
 
-	userID := c.GetString("userID")
+	userID := c.GetString("user_id")
 	appID := c.Param("id")
+
+	if userID == "" {
+		c.JSON(http.StatusUnauthorized, gin.H{
+			"error": "user ID missing from authentication context",
+		})
+		return
+	}
+
+	if appID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "application ID is required",
+		})
+		return
+	}
 
 	// 1. Get application belonging to this user.
 	var repositoryURL string
