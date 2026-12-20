@@ -1,0 +1,45 @@
+
+pipeline {
+    agent any
+
+    stages {
+
+        stage('Validate Parameters') {
+            steps {
+                script {
+                    if (!params.APPLICATION_ID?.trim()) {
+                        error('APPLICATION_ID is required')
+                    }
+
+                    if (!params.REPOSITORY_URL?.trim()) {
+                        error('REPOSITORY_URL is required')
+                    }
+
+                    if (!params.BRANCH?.trim()) {
+                        error('BRANCH is required')
+                    }
+                }
+
+                echo "Application: ${params.APPLICATION_ID}"
+                echo "Repository: ${params.REPOSITORY_URL}"
+                echo "Branch: ${params.BRANCH}"
+            }
+        }
+
+        stage('Deployment Initialized') {
+            steps {
+                echo 'CloudDeploy deployment pipeline initialized.'
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'CloudDeploy pipeline completed successfully.'
+        }
+
+        failure {
+            echo 'CloudDeploy pipeline failed.'
+        }
+    }
+}
