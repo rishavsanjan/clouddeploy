@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRegister } from "@/hooks/use-auth";
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1020]";
+
+const fieldClass =
+  "w-full rounded-lg border border-white/10 bg-[#0a1020] px-4 py-3 text-slate-100 placeholder:text-slate-500 outline-none transition-colors hover:border-white/20 focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30";
+
+const labelClass = "mb-2 block text-sm font-medium text-slate-200";
+
 export default function RegisterPage() {
   const router = useRouter();
 
@@ -30,11 +38,23 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-white">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[#0a1020] px-5 py-10 text-slate-100 antialiased">
 
-      <div className="w-full max-w-md rounded-xl border border-slate-800 bg-slate-900 p-8">
+      <Link
+        href="/"
+        className={`mb-8 flex items-center gap-3 rounded-lg ${focusRing}`}
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400 text-slate-950">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+          </svg>
+        </span>
+        <span className="text-lg font-semibold tracking-tight">CloudDeploy</span>
+      </Link>
 
-        <h1 className="text-3xl font-bold">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111a30] p-6 shadow-2xl shadow-black/40 sm:p-8">
+
+        <h1 className="text-3xl font-semibold tracking-tight">
           Create Account
         </h1>
 
@@ -48,38 +68,40 @@ export default function RegisterPage() {
         >
 
           <div>
-            <label className="mb-2 block text-sm">
+            <label htmlFor="register-email" className={labelClass}>
               Email
             </label>
 
             <input
+              id="register-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-blue-500"
+              className={fieldClass}
               placeholder="developer@example.com"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm">
+            <label htmlFor="register-password" className={labelClass}>
               Password
             </label>
 
             <input
+              id="register-password"
               type="password"
               required
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-blue-500"
+              className={fieldClass}
               placeholder="Minimum 8 characters"
             />
           </div>
 
           {registerMutation.isError && (
-            <p className="text-sm text-red-400">
+            <p className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-300">
               {registerMutation.error.message}
             </p>
           )}
@@ -87,7 +109,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={registerMutation.isPending}
-            className="w-full rounded-lg bg-blue-600 py-3 font-semibold hover:bg-blue-700 disabled:opacity-50"
+            className={`w-full rounded-lg bg-sky-400 py-3 font-semibold text-slate-950 hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-sky-400 ${focusRing}`}
           >
             {registerMutation.isPending
               ? "Creating account..."
@@ -96,9 +118,12 @@ export default function RegisterPage() {
 
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 border-t border-white/10 pt-6 text-center text-sm text-slate-400">
           Already have an account?{" "}
-          <Link href="/login" className="text-blue-400">
+          <Link
+            href="/login"
+            className={`rounded font-medium text-sky-400 hover:text-sky-300 ${focusRing}`}
+          >
             Login
           </Link>
         </p>
