@@ -21,6 +21,11 @@ type Config struct {
 	GitHubCallbackURL  string
 
 	FrontendURL string
+
+	JenkinsURL      string
+JenkinsUsername string
+JenkinsAPIToken string
+JenkinsJobName  string
 }
 
 func LoadConfig() *Config {
@@ -43,6 +48,11 @@ func LoadConfig() *Config {
 		GitHubCallbackURL:  getEnv("GITHUB_CALLBACK_URL", ""),
 
 		FrontendURL: getEnv("FRONTEND_URL", "http://localhost:3000"),
+		JenkinsURL: getEnv("JENKINS_URL", ""),
+		JenkinsUsername: getEnv("JENKINS_USERNAME", ""),
+		JenkinsAPIToken: getEnv("JENKINS_API_TOKEN", ""),
+		JenkinsJobName: getEnv("JENKINS_JOB_NAME", ""),
+
 	}
 }
 
